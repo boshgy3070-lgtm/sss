@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 16 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'asab333asab@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidClassRoom(val) {
+      return val in ['3م / أ', '3م / ب', '3م / ج'];
+    }
+
+    function isValidStatus(val) {
+      return val in ['in_progress', 'submitted', 'reviewed'];
+    }
+
+    function isValidTablesData(td) {
+      return td is map
+        && td.keys().hasAll(['patients', 'doctors', 'staff', 'diagnoses', 'invoices'])
+        && td.keys().hasOnly(['patients', 'doctors', 'staff', 'diagnoses', 'invoices'])
+        && td.patients is list && td.patients.size() <= 30 && (td.patients.size() == 0 || td.patients[0] is map)
+        && td.doctors is list && td.doctors.size() <= 30 && (td.doctors.size() == 0 || td.doctors[0] is map)
+        && td.staff is list && td.staff.size() <= 30 && (td.staff.size() == 0 || td.staff[0] is map)
+        && td.diagnoses is list && td.diagnoses.size() <= 40 && (td.diagnoses.size() == 0 || td.diagnoses[0] is map)
+        && td.invoices is list && td.invoices.size() <= 40 && (td.invoices.size() == 0 || td.invoices[0] is map);
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'submissionId', 'studentName', 'classRoom', 'editToken',
+          'status', 'completionPercent', 'completedSteps', 'primaryKeysVerified',
+          'relationships', 'tablesData', 'formsCreated', 'reportConfig',
+          'queryConfig', 'teacherGrade', 'teacherNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'submissionId', 'studentName', 'classRoom', 'editToken',
+          'status', 'completionPercent', 'completedSteps', 'primaryKeysVerified',
+          'relationships', 'tablesData', 'formsCreated', 'reportConfig',
+          'queryConfig', 'teacherGrade', 'teacherNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.submissionId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 80
+        && isValidClassRoom(data.classRoom)
+        && isValidId(data.editToken)
+        && isValidStatus(data.status)
+        && data.completionPercent is number && data.completionPercent >= 0 && data.completionPercent <= 100
+        && data.completedSteps is map
+        && data.primaryKeysVerified is map
+        && data.relationships is list && data.relationships.size() <= 10 && (data.relationships.size() == 0 || data.relationships[0] is map)
+        && isValidTablesData(data.tablesData)
+        && data.formsCreated is list && data.formsCreated.size() <= 5 && (data.formsCreated.size() == 0 || data.formsCreated[0] is string)
+        && data.reportConfig is map
+        && data.queryConfig is map
+        && data.teacherGrade is string && data.teacherGrade.size() <= 40
+        && data.teacherNote is string && data.teacherNote.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidShortId(userId) && isSignedIn() && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /submissions/{submissionId} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || isValidId(submissionId);
+      allow create: if isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().submissionId == submissionId
+        && incoming().teacherGrade == ''
+        && incoming().teacherNote == ''
+        && incoming().status in ['in_progress', 'submitted']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().submissionId == existing().submissionId
+        && incoming().editToken == existing().editToken
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'teacherGrade', 'teacherNote', 'updatedAt']))
+          || (
+            incoming().editToken == existing().editToken
+            && existing().status != 'reviewed'
+            && incoming().status in ['in_progress', 'submitted']
+            && incoming().teacherGrade == existing().teacherGrade
+            && incoming().teacherNote == existing().teacherNote
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentName', 'classRoom', 'status', 'completionPercent',
+              'completedSteps', 'primaryKeysVerified', 'relationships',
+              'tablesData', 'formsCreated', 'reportConfig', 'queryConfig', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+  }
+}

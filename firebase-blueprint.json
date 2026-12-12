@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "StudentSubmission": {
+      "title": "StudentSubmission",
+      "description": "Represents a student's Microsoft Access hospital database project submission.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier for the student project submission."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Full name of the student."
+        },
+        "classRoom": {
+          "type": "string",
+          "enum": ["3م / أ", "3م / ب", "3م / ج"],
+          "description": "The student's classroom section."
+        },
+        "editToken": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Client-held secret token authorizing updates to this submission."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "submitted", "reviewed"],
+          "description": "Submission lifecycle state."
+        },
+        "completionPercent": {
+          "type": "number",
+          "description": "Calculated project completion percentage from 0 to 100."
+        },
+        "completedSteps": {
+          "type": "object",
+          "description": "Completion flags for the 5 project milestones."
+        },
+        "primaryKeysVerified": {
+          "type": "object",
+          "description": "Verification map for primary keys across the 5 tables."
+        },
+        "relationships": {
+          "type": "array",
+          "description": "Defined relationships between hospital tables (up to 6)."
+        },
+        "tablesData": {
+          "type": "object",
+          "description": "Records entered by the student across the 5 hospital tables."
+        },
+        "formsCreated": {
+          "type": "array",
+          "description": "List of table IDs for which the student created data-entry forms."
+        },
+        "reportConfig": {
+          "type": "object",
+          "description": "Configuration and status of the generated Access report."
+        },
+        "queryConfig": {
+          "type": "object",
+          "description": "Configuration and execution status of the alphabetical query."
+        },
+        "teacherGrade": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Grade or evaluation label assigned by the teacher."
+        },
+        "teacherNote": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Feedback note written by the teacher."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "submissionId",
+        "studentName",
+        "classRoom",
+        "editToken",
+        "status",
+        "completionPercent",
+        "completedSteps",
+        "primaryKeysVerified",
+        "relationships",
+        "tablesData",
+        "formsCreated",
+        "reportConfig",
+        "queryConfig",
+        "teacherGrade",
+        "teacherNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Teacher admin registry document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/StudentSubmission"
+      },
+      "description": "Student hospital database project submissions."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Authorized teacher administrator accounts."
+    }
+  }
+}
